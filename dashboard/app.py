@@ -8,19 +8,27 @@ sys.path.insert(0, str(ROOT))
 from database.supabase_client import supabase
 
 st.set_page_config(page_title="XAU AUTO BOT", page_icon="📈", layout="wide")
-st.title("📈 XAU AUTO BOT")
+st.title("XAU AUTO BOT")
 st.caption("Remote monitoring | OctaFX Demo | H1 Trend + M5 Entry")
+
 
 @st.cache_data(ttl=10)
 def get_status():
-    result = supabase.table("bot_live_status").select("*").eq("id", 1).limit(1).execute()
+    result = (
+        supabase.table("bot_live_status")
+        .select("*")
+        .eq("id", 1)
+        .limit(1)
+        .execute()
+    )
     return result.data[0] if result.data else None
+
 
 try:
     data = get_status()
 except Exception as exc:
-    st.error("Supabase read failed. Check connection and table setup.")
-    st.code(str(exc))
+    st.error("Supabase read failed. Check URL, read-only API key, and table SELECT policy.")
+    st.code(f"{type(exc).__name__}: {exc}")
     st.stop()
 
 if not data:
@@ -42,16 +50,16 @@ st.subheader("Live Market Status")
 a, b, c = st.columns(3)
 a.metric("H1 Trend", data.get("trend", "UNKNOWN"))
 b.metric("M5 Signal", data.get("signal", "UNKNOWN"))
-bval = data.get("price_bid")
-c.metric("Bid", f'{bval:.2f}' if isinstance(bval, (int, float)) else "—")
+bid = data.get("price_bid")
+c.metric("Bid", f"{bid:.2f}" if isinstance(bid, (int, float)) else "—")
 
 d, e, f = st.columns(3)
-aval = data.get("price_ask")
-d.metric("Ask", f'{aval:.2f}' if isinstance(aval, (int, float)) else "—")
+ask = data.get("price_ask")
+d.metric("Ask", f"{ask:.2f}" if isinstance(ask, (int, float)) else "—")
 rsi = data.get("m5_rsi")
-e.metric("M5 RSI", f'{rsi:.2f}' if isinstance(rsi, (int, float)) else "—")
+e.metric("M5 RSI", f"{rsi:.2f}" if isinstance(rsi, (int, float)) else "—")
 macd = data.get("m5_macd")
-f.metric("M5 MACD", f'{macd:.4f}' if isinstance(macd, (int, float)) else "—")
+f.metric("M5 MACD", f"{macd:.4f}" if isinstance(macd, (int, float)) else "—")
 
 st.divider()
 st.subheader("Risk Configuration")
@@ -67,11 +75,9 @@ st.caption(
     "Monitoring only. This dashboard does not place, modify, or close trades. "
     "Order execution remains disabled."
 )
+
 if st.button("Refresh now"):
     st.cache_data.clear()
     st.rerun()
 
-st.markdown(
-    '<meta http-equiv="refresh" content="15">',
-    unsafe_allow_html=True
-)
+st.markdown('<meta http-equiv="refresh" content="15">', unsafe_allow_html=True)
