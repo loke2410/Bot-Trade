@@ -1,57 +1,82 @@
-import sys
-from pathlib import Path
 import streamlit as st
+from supabase import create_client
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+st.set_page_config(
+    page_title="PranavLok XAU Dashboard",
+    page_icon="📈",
+    layout="wide",
+)
 
-from database.supabase_client import supabase
-
-st.set_page_config(page_title="XAU AUTO BOT", page_icon="📈", layout="wide")
-st.title("Supabase Secrets Diagnostic")
-
-try:
-    st.write("Secrets available:", list(st.secrets.keys()))
-    st.write("URL exists:", "SUPABASE_URL" in st.secrets)
-    st.write(
-        "Publishable key exists:",
-        "SUPABASE_PUBLISHABLE_KEY" in st.secrets
-    )
-except Exception as e:
-    st.error("Secrets loading error")
-    st.code(repr(e))
-
-st.stop()
-
-from database.supabase_client import supabase
 st.title("XAU AUTO BOT")
 st.caption("Remote monitoring | OctaFX Demo | H1 Trend + M5 Entry")
+
+# Read Streamlit Cloud Secrets directly. Do not import the local .env client here.
+try:
+    url = str(st.secrets["SUPABASE_URL"]).strip()
+    key = str(st.secrets["SUPABASE_PUBLISHABLE_KEY"]).strip()
+except Exception as exc:
+    st.error("Supabase Secrets could not be read.")
+    st.code(f"{type(exc).__name__}: {exc}")
+    st.stop()
+
+# Safe diagnostics: never display the full URL or API key.
+st.caption(
+    f"Configuration check — URL length: {len(url)}, "
+    f"key length: {len(key)}, "
+    f"URL ASCII: {url.isascii()}, key ASCII: {key.isascii()}, "
+    f"key prefix: {key[:15]}"
+)
+
+if not url.startswith("https://") or ".supabase.co" not in url:
+    st.error("SUPABASE_URL does not look like a valid Supabase project URL.")
+    st.stop()
+
+if not key.startswith("sb_publishable_") and not key.startswith("eyJ"):
+    st.error("The configured key does not look like a Supabase Publishable key or legacy anon key.")
+    st.stop()
+
+try:
+    client = create_client(url, key)
+    st.success("Supabase client initialized.")
+except Exception as exc:
+    st.error("Could not initialize the Supabase client.")
+    st.code(f"{type(exc).__name__}: {exc}")
+    st.stop()
 
 
 @st.cache_data(ttl=10)
 def get_status():
-    result = (
-        supabase.table("bot_live_status")
+    response = (
+        client.table("bot_live_status")
         .select("*")
         .eq("id", 1)
         .limit(1)
         .execute()
     )
-    return result.data[0] if result.data else None
+    return response.data[0] if response.data else None
 
 
 try:
     data = get_status()
 except Exception as exc:
-    st.error("Supabase read failed. Check URL, read-only API key, and table SELECT policy.")
+    st.error("Supabase database read failed.")
     st.code(f"{type(exc).__name__}: {exc}")
+    st.info(
+        "If this is an API permission error, verify that bot_live_status "
+        "has a SELECT policy for anon users. Do not put the service-role/secret key here."
+    )
     st.stop()
 
 if not data:
-    st.warning("No live status received yet. Start live_signal_monitor.py on the Windows PC.")
+    st.warning(
+        "Supabase connection is working, but no row with id = 1 was returned. "
+        "Keep live_signal_monitor.py running on the Windows PC and check bot_live_status."
+    )
     st.stop()
 
+st.success("Live data received from Supabase.")
 st.caption("Last update (UTC): " + str(data.get("last_update_utc", "Not available")))
+
 if data.get("error_message"):
     st.error("Monitor error: " + str(data["error_message"]))
 
