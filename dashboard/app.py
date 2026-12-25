@@ -8,6 +8,16 @@ sys.path.insert(0, str(ROOT))
 from database.supabase_client import supabase
 
 st.set_page_config(page_title="XAU AUTO BOT", page_icon="📈", layout="wide")
+url = st.secrets.get("https://rllwqdjmcofumuuaqdey.supabase.co", "")
+key = st.secrets.get("sb_publishable_JhmxJsX3cjjUD8U08PI5Xw_-Ow1U0DB", "")
+
+st.write("URL ASCII:", url.isascii())
+st.write("URL length:", len(url))
+st.write("Key ASCII:", key.isascii())
+st.write("Key length:", len(key))
+st.write("Key prefix:", key[:15])
+
+from database.supabase_client import supabase
 st.title("XAU AUTO BOT")
 st.caption("Remote monitoring | OctaFX Demo | H1 Trend + M5 Entry")
 
