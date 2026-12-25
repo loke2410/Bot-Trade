@@ -1,0 +1,9 @@
+
+supabase
+python-dotenv
+pandas
+numpy
+MetaTrader5
+streamlit
+plotly
+openpyxl
