@@ -1,0 +1,27 @@
+name: Paper Trading Cloud Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cloud-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas numpy supabase python-dotenv MetaTrader5
+
+      - name: Verify Cloud Environment
+        run: |
+          python --version
+          python -c "import pandas, numpy, MetaTrader5, supabase; print('CLOUD ENVIRONMENT READY')"
