@@ -1,11 +1,16 @@
-name: Paper Trading Cloud Test
+
+name: Octa MT5 Cloud Installation Diagnostic
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  cloud-test:
+  mt5-diagnostic:
     runs-on: windows-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout Repository
@@ -16,12 +21,83 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Dependencies
+      - name: Install Python Packages
+        shell: pwsh
         run: |
           python -m pip install --upgrade pip
-          pip install pandas numpy supabase python-dotenv MetaTrader5
+          pip install MetaTrader5 pandas numpy supabase python-dotenv
 
-      - name: Verify Cloud Environment
+      - name: Download Official Octa MT5 Installer
+        shell: pwsh
         run: |
-          python --version
-          python -c "import pandas, numpy, MetaTrader5, supabase; print('CLOUD ENVIRONMENT READY')"
+          $url = "https://download.terminal.free/cdn/web/octa.markets.incorporated/mt5/octafx5setup.exe"
+          $installer = "$env:TEMP\octa_mt5_setup.exe"
+
+          Write-Host "Downloading official Octa MT5 installer..."
+
+          Invoke-WebRequest -Uri $url -OutFile $installer
+
+          if (!(Test-Path $installer)) {
+              throw "MT5 installer download failed."
+          }
+
+          $size = (Get-Item $installer).Length
+          Write-Host "Installer downloaded. Size: $size bytes"
+
+          if ($size -lt 1000000) {
+              throw "Installer file is unexpectedly small."
+          }
+
+      - name: Install MT5 Terminal
+        shell: pwsh
+        run: |
+          $installer = "$env:TEMP\octa_mt5_setup.exe"
+
+          Write-Host "Installing MT5 in unattended mode..."
+
+          $process = Start-Process `
+              -FilePath $installer `
+              -ArgumentList '/auto', '/path:C:\MT5' `
+              -Wait `
+              -PassThru
+
+          Write-Host "Installer exit code: $($process.ExitCode)"
+
+          Start-Sleep -Seconds 10
+
+          if (Test-Path "C:\MT5\terminal64.exe") {
+              Write-Host "MT5_TERMINAL_FOUND"
+          }
+          else {
+              Write-Host "MT5_TERMINAL_NOT_FOUND"
+              throw "MT5 terminal installation could not be verified."
+          }
+
+      - name: Verify MT5 Python Integration
+        shell: pwsh
+        run: |
+          python -c "import MetaTrader5 as mt5; print('MT5 PYTHON PACKAGE READY'); print('Package version:', mt5.__version__); print('Terminal initialize function:', callable(mt5.initialize))"
+
+      - name: Verify Terminal Executable
+        shell: pwsh
+        run: |
+          $terminal = "C:\MT5\terminal64.exe"
+
+          if (Test-Path $terminal) {
+              Write-Host "OCTA MT5 CLOUD INSTALLATION SUCCESS"
+              Get-Item $terminal | Select-Object Name, Length
+          }
+          else {
+              throw "MT5 terminal executable is missing."
+          }
+
+      - name: Diagnostic Summary
+        shell: pwsh
+        run: |
+          Write-Host "================================"
+          Write-Host "OCTA MT5 INSTALLATION TEST DONE"
+          Write-Host "================================"
+          Write-Host "Python environment: READY"
+          Write-Host "MT5 installation: VERIFIED"
+          Write-Host "MT5 Python package: VERIFIED"
+          Write-Host "Trading orders: DISABLED"
